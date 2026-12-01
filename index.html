@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>실시간 월급 카운터 | リアルタイムお給料カウンター</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR, Noto Sans JP, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-cream: #faf7f2;
+      --ink-dark: #18181b;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--ink-dark);
+      overflow-x: hidden;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Neo-brutalist card styling */
+    .neo-card {
+      background: #ffffff;
+      border: 2.5px solid #18181b;
+      box-shadow: 5px 5px 0px #18181b;
+      border-radius: 1rem;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .neo-btn {
+      border: 2px solid #18181b;
+      box-shadow: 3px 3px 0px #18181b;
+      transition: all 0.12s ease;
+      cursor: pointer;
+    }
+    .neo-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px #18181b;
+    }
+    .neo-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #18181b;
+    }
+
+    /* Office Worker Animations */
+    @keyframes typingLeft {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(-4deg); }
+    }
+    @keyframes typingRight {
+      0%, 100% { transform: translateY(-4px) rotate(4deg); }
+      50% { transform: translateY(0px) rotate(0deg); }
+    }
+    @keyframes headBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(2px); }
+    }
+    @keyframes steamRise {
+      0% { opacity: 0; transform: translateY(4px) scale(0.9); }
+      50% { opacity: 0.7; transform: translateY(-4px) scale(1); }
+      100% { opacity: 0; transform: translateY(-12px) scale(1.1); }
+    }
+    @keyframes firePulse {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    @keyframes slackingSway {
+      0%, 100% { transform: rotate(-3deg) translateY(0px); }
+      50% { transform: rotate(3deg) translateY(-2px); }
+    }
+    @keyframes floatCoin {
+      0% { opacity: 1; transform: translateY(0) scale(0.8) rotate(0deg); }
+      70% { opacity: 1; transform: translateY(-55px) scale(1.15) rotate(15deg); }
+      100% { opacity: 0; transform: translateY(-80px) scale(1) rotate(25deg); }
+    }
+    @keyframes screenGlow {
+      0%, 100% { opacity: 0.85; }
+      50% { opacity: 1; }
+    }
+
+    /* State Classes for SVG */
+    .state-work .arm-left { animation: typingLeft 0.28s infinite ease-in-out; transform-origin: 120px 135px; }
+    .state-work .arm-right { animation: typingRight 0.28s infinite ease-in-out; transform-origin: 180px 135px; }
+    .state-work .worker-head { animation: headBob 0.56s infinite ease-in-out; }
+
+    .state-overtime .arm-left { animation: typingLeft 0.13s infinite ease-in-out; transform-origin: 120px 135px; }
+    .state-overtime .arm-right { animation: typingRight 0.13s infinite ease-in-out; transform-origin: 180px 135px; }
+    .state-overtime .worker-head { animation: headBob 0.26s infinite ease-in-out; }
+    .state-overtime .overtime-aura { animation: firePulse 0.8s infinite ease-in-out; transform-origin: center; }
+
+    .state-slacking .worker-upper { animation: slackingSway 2.4s infinite ease-in-out; transform-origin: 150px 165px; }
+
+    .coffee-steam { animation: steamRise 2.2s infinite ease-out; }
+    .coffee-steam-2 { animation: steamRise 2.2s infinite ease-out 0.9s; }
+    .monitor-glow { animation: screenGlow 1.5s infinite ease-in-out; }
+
+    .coin-particle {
+      position: absolute;
+      pointer-events: none;
+      animation: floatCoin 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 30;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen pb-12 selection:bg-amber-300 selection:text-zinc-900">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ========================================================= -->
+  <!-- BOSS KEY MODE (Fake Pomodoro / Work Timer Screen)         -->
+  <!-- ========================================================= -->
+  <div id="boss-screen" class="hidden fixed inset-0 z-50 bg-slate-50 text-slate-800 flex flex-col items-center justify-center p-6">
+    <div class="max-w-md w-full bg-white border border-slate-200 rounded-2xl shadow-sm p-8 text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mb-4">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>DEEP WORK FOCUS SESSION</span>
+      </div>
+      <h2 class="text-xl font-bold text-slate-800 mb-1" id="boss-title">Q4 프로젝트 집중 업무 타이머</h2>
+      <p class="text-xs text-slate-400 mb-6" id="boss-subtitle">Sprint Productivity & Task Tracking</p>
+
+      <div class="text-5xl font-mono-num font-bold text-slate-900 tracking-tight my-6" id="boss-timer">00:25:00</div>
+
+      <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-6">
+        <div class="bg-slate-700 h-full w-2/3 rounded-full"></div>
+      </div>
+
+      <div class="text-left bg-slate-50 rounded-xl p-4 border border-slate-100 text-xs text-slate-600 space-y-2 mb-6">
+        <div class="flex items-center gap-2">
+          <input type="checkbox" checked disabled class="rounded text-slate-700" />
+          <span class="line-through text-slate-400">주간 업무 보고서 초안 검토 (Completed)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" disabled class="rounded text-slate-700" />
+          <span>데이터 정합성 검증 및 스프레드시트 업데이트</span>
+        </div>
+      </div>
+
+      <button onclick="toggleBossMode()" class="text-xs text-slate-400 hover:text-slate-700 underline transition">
+        [ESC] Return to Workspace
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN APPLICATION                                          -->
+  <!-- ========================================================= -->
+  <div id="main-app" class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
+
+    <!-- Top Navigation / Language & Controls -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-300 border-2 border-zinc-900 shadow-[3px_3px_0px_#18181b] flex items-center justify-center text-2xl">
+          💸
+        </div>
+        <div>
+          <h1 id="app-title" class="text-xl sm:text-2xl font-black tracking-tight text-zinc-900">
+            실시간 월급 카운터
+          </h1>
+          <p id="app-subtitle" class="text-xs sm:text-sm text-zinc-500 font-medium">
+            숨만 쉬어도 내 통장에 쌓이는 초당 급여 시뮬레이터
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Action Pills -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Language Toggle (KR / JP) -->
+        <div class="inline-flex rounded-xl border-2 border-zinc-900 bg-white p-0.5 shadow-[2px_2px_0px_#18181b]">
+          <button id="lang-ko" onclick="setLanguage('ko')" class="px-2.5 py-1 text-xs font-bold rounded-lg transition bg-zinc-900 text-white">
+            🇰🇷 한국어
+          </button>
+          <button id="lang-ja" onclick="setLanguage('ja')" class="px-2.5 py-1 text-xs font-bold rounded-lg transition text-zinc-700 hover:bg-zinc-100">
+            🇯🇵 日本語
+          </button>
+        </div>
+
+        <!-- Sound Toggle -->
+        <button id="sound-btn" onclick="toggleSound()" class="neo-btn bg-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5" title="효과음 켜기/끄기">
+          <span id="sound-icon">🔇</span>
+          <span id="sound-label" class="hidden sm:inline">효과음 OFF</span>
+        </button>
+
+        <!-- Boss Key Button -->
+        <button onclick="toggleBossMode()" class="neo-btn bg-rose-100 hover:bg-rose-200 text-rose-900 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
+          <span>🚨</span>
+          <span id="boss-btn-text">보스 키 (ESC)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Exchange Rate & Quick Info Banner -->
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-2 bg-amber-100/80 border-2 border-zinc-900 rounded-xl px-4 py-2.5 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 font-semibold text-zinc-800">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+        <span id="fx-status-text">실시간 환율 적용 중:</span>
+        <span id="fx-rate-display" class="font-mono-num font-bold bg-white px-2 py-0.5 rounded border border-zinc-900">
+          100 JPY = 830.00 KRW
+        </span>
+      </div>
+      <div class="text-xs text-zinc-600 font-medium" id="fx-source-text">
+        한·일 통화 실시간 상호 변환 지원
+      </div>
+    </div>
+
+    <!-- Main Grid Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- LEFT COLUMN (7 cols): Counter Display + Office Worker Graphic -->
+      <div class="lg:col-span-7 flex flex-col gap-6">
+
+        <!-- Real-Time Earnings Hero Card -->
+        <section class="neo-card p-5 sm:p-7 bg-white relative overflow-hidden">
+          <!-- Display Currency & Multiplier Badge -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <span id="live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-900">
+                <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                <span id="live-status-label">실시간 적립 중</span>
+              </span>
+              <span id="multiplier-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-extrabold bg-orange-500 text-white border border-zinc-900">
+                🔥 야근 1.5x
+              </span>
+            </div>
+
+            <!-- Display Currency Switcher -->
+            <div class="flex items-center gap-1.5">
+              <span id="view-currency-label" class="text-xs font-bold text-zinc-500">표시 통화:</span>
+              <div class="inline-flex rounded-lg border-2 border-zinc-900 bg-zinc-100 p-0.5">
+                <button id="disp-KRW" onclick="setDisplayCurrency('KRW')" class="px-2.5 py-1 text-xs font-extrabold rounded-md bg-amber-300 text-zinc-900">
+                  ₩ KRW
+                </button>
+                <button id="disp-JPY" onclick="setDisplayCurrency('JPY')" class="px-2.5 py-1 text-xs font-extrabold rounded-md text-zinc-600 hover:text-zinc-900">
+                  ¥ JPY
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Big Counter Number -->
+          <div class="my-3 sm:my-5 text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+              <p id="earned-caption" class="text-xs sm:text-sm font-bold text-zinc-500">
+                접속 후 실시간 적립액
+              </p>
+              <span id="elapsed-time-badge" class="font-mono-num text-[11px] font-bold bg-zinc-100 px-2 py-0.5 rounded-md border border-zinc-300 text-zinc-700">
+                ⏱️ 00:00:00
+              </span>
+            </div>
+            <div class="flex items-baseline justify-center sm:justify-start gap-2 flex-wrap">
+              <span id="main-counter" class="font-mono-num text-4xl sm:text-6xl font-extrabold tracking-tight text-zinc-900">
+                0.00
+              </span>
+              <span id="main-currency-unit" class="text-xl sm:text-2xl font-black text-zinc-700">
+                원
+              </span>
+            </div>
+            <!-- Secondary Converted Currency Preview -->
+            <p class="mt-1.5 text-xs sm:text-sm font-mono-num font-semibold text-zinc-500">
+              ≈ <span id="secondary-counter">0.00</span> <span id="secondary-currency-unit">円 (JPY)</span>
+            </p>
+          </div>
+
+          <!-- Today's Clock-Based Earnings Card (현재 시각 기준 오늘 번 돈) -->
+          <div class="mb-5 p-4 rounded-xl bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 border-2 border-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm">🕒</span>
+                <span id="today-clock-title" class="text-xs sm:text-sm font-black text-zinc-900">현재 시각 기준 오늘 번 돈</span>
+                <span id="current-clock-badge" class="font-mono-num text-[11px] font-bold bg-white px-2 py-0.5 rounded border border-zinc-900 text-zinc-800">
+                  10:32:00
+                </span>
+              </div>
+              <span id="work-schedule-status" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-950 border border-zinc-900">
+                💼 근무 중
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-baseline justify-between gap-2 my-1">
+              <div class="flex items-baseline gap-1.5">
+                <span id="today-earned-counter" class="font-mono-num text-2xl sm:text-3xl font-black text-emerald-700">
+                  0
+                </span>
+                <span id="today-earned-unit" class="text-sm sm:text-base font-black text-emerald-900">
+                  원
+                </span>
+                <span class="font-mono-num text-xs font-bold text-zinc-500 ml-1">
+                  (≈ <span id="today-earned-secondary">0</span> <span id="today-secondary-unit">円</span>)
+                </span>
+              </div>
+              <div class="text-[11px] font-mono-num font-bold text-zinc-600">
+                <span id="today-daily-goal-label">일급 목표:</span>
+                <span id="today-daily-salary" class="text-zinc-900">0원</span>
+              </div>
+            </div>
+
+            <!-- Work Progress Bar -->
+            <div class="mt-2">
+              <div class="flex justify-between text-[11px] font-bold text-zinc-600 mb-1">
+                <span id="work-hours-range-label">근무 시간: 09:00 ~ 18:00 (점심 1h 제외)</span>
+                <span id="work-progress-pct" class="font-mono-num font-extrabold text-zinc-900">0.0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-white border border-zinc-900 rounded-full overflow-hidden">
+                <div id="work-progress-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rate Breakdown Pills -->
+          <div class="grid grid-cols-3 gap-2 sm:gap-3 pt-4 border-t-2 border-dashed border-zinc-200 text-center">
+            <div class="bg-zinc-50 rounded-xl p-2.5 border border-zinc-200">
+              <div id="rate-sec-label" class="text-[11px] font-bold text-zinc-500">초당 급여</div>
+              <div id="rate-sec-val" class="font-mono-num text-xs sm:text-sm font-extrabold text-zinc-900 mt-0.5">0원</div>
+            </div>
+            <div class="bg-zinc-50 rounded-xl p-2.5 border border-zinc-200">
+              <div id="rate-min-label" class="text-[11px] font-bold text-zinc-500">분당 급여</div>
+              <div id="rate-min-val" class="font-mono-num text-xs sm:text-sm font-extrabold text-zinc-900 mt-0.5">0원</div>
+            </div>
+            <div class="bg-zinc-50 rounded-xl p-2.5 border border-zinc-200">
+              <div id="rate-hour-label" class="text-[11px] font-bold text-zinc-500">시급 환산</div>
+              <div id="rate-hour-val" class="font-mono-num text-xs sm:text-sm font-extrabold text-zinc-900 mt-0.5">0원</div>
+            </div>
+          </div>
+
+          <!-- Session Playback Controls -->
+          <div class="mt-5 flex flex-wrap items-center gap-2">
+            <button id="toggle-run-btn" onclick="toggleRunning()" class="neo-btn flex-1 bg-emerald-400 hover:bg-emerald-300 text-zinc-900 font-extrabold py-2.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2">
+              <span id="run-icon">⏸️</span>
+              <span id="run-text">일시정지</span>
+            </button>
+            <button onclick="addSimulatedHour()" class="neo-btn bg-sky-200 hover:bg-sky-300 text-zinc-900 font-bold py-2.5 px-3.5 rounded-xl text-xs sm:text-sm" id="sim-hour-btn">
+              ⏩ +1시간 일한 셈 치기
+            </button>
+            <button onclick="resetCounter()" class="neo-btn bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold py-2.5 px-3.5 rounded-xl text-xs sm:text-sm" id="reset-btn">
+              🔄 초기화
+            </button>
+          </div>
+        </section>
+
+        <!-- Animated Office Worker Stage Card -->
+        <section class="neo-card p-5 bg-gradient-to-b from-sky-50 to-amber-50 relative overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span id="stage-title" class="text-sm font-black text-zinc-900 flex items-center gap-1.5">
+              🏢 실시간 업무 현장 (클릭하면 보너스 동전!)
+            </span>
+            <span id="auto-time-hint" class="text-[11px] font-bold bg-white px-2.5 py-1 rounded-lg border border-zinc-900 text-zinc-700">
+              ⏰ 출퇴근 시간 연동됨
+            </span>
+          </div>
+
+          <!-- Character Interactive Canvas Container -->
+          <div id="character-stage" onclick="spawnCoinBurst(event)" class="relative w-full h-56 sm:h-64 rounded-xl border-2 border-zinc-900 bg-white overflow-hidden cursor-pointer select-none flex items-center justify-center">
+            <!-- Speech Bubble -->
+            <div id="speech-bubble" class="absolute top-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-[240px] bg-zinc-900 text-white text-xs font-bold px-3.5 py-2 rounded-2xl rounded-bl-none shadow-md z-20 transition-all">
+              "오늘도 키보드 두드리며 월급 채굴 중..."
+            </div>
+
+            <!-- SVG Animated Office Worker -->
+            <svg id="worker-svg" viewBox="0 0 300 220" class="w-full h-full max-w-[340px] state-work">
+              <!-- Background Window -->
+              <rect x="22" y="20" width="76" height="68" rx="6" fill="#e0f2fe" stroke="#18181b" stroke-width="2.5" />
+              <line x1="60" y1="20" x2="60" y2="88" stroke="#18181b" stroke-width="2" />
+              <line x1="22" y1="54" x2="98" y2="54" stroke="#18181b" stroke-width="2" />
+              <!-- Sun / Moon in Window -->
+              <circle id="window-celestial" cx="42" cy="38" r="8" fill="#fbbf24" />
+
+              <!-- Overtime Fire Aura (Hidden by default) -->
+              <g id="overtime-fx" class="hidden overtime-aura">
+                <path d="M95 160 Q85 110 115 85 Q125 60 150 50 Q175 60 185 85 Q215 110 205 160 Z" fill="#fed7aa" opacity="0.75" />
+                <path d="M108 160 Q100 120 125 98 Q138 78 150 70 Q162 78 175 98 Q200 120 192 160 Z" fill="#fb923c" opacity="0.6" />
+              </g>
+
+              <!-- Chair Backrest -->
+              <rect x="118" y="88" width="64" height="65" rx="12" fill="#3f3f46" stroke="#18181b" stroke-width="2.5" />
+
+              <!-- Worker Upper Body Group -->
+              <g class="worker-upper">
+                <!-- Torso / Shirt -->
+                <path d="M112 165 C112 132, 188 132, 188 165 Z" fill="#3b82f6" stroke="#18181b" stroke-width="2.5" />
+                <!-- Collar & Tie -->
+                <polygon points="142,135 158,135 150,147" fill="#ffffff" stroke="#18181b" stroke-width="1.5" />
+                <polygon points="147,145 153,145 155,163 145,163" fill="#ef4444" stroke="#18181b" stroke-width="1.5" />
+
+                <!-- Head Group -->
+                <g class="worker-head">
+                  <!-- Neck -->
+                  <rect x="143" y="122" width="14" height="14" rx="4" fill="#fde68a" stroke="#18181b" stroke-width="2" />
+                  <!-- Face -->
+                  <rect x="124" y="74" width="52" height="52" rx="22" fill="#fef3c7" stroke="#18181b" stroke-width="2.5" />
+                  <!-- Hair -->
+                  <path d="M122 94 C120 68, 180 68, 178 94 C174 82, 162 80, 150 83 C138 80, 126 82, 122 94 Z" fill="#18181b" />
+
+                  <!-- Eyes: Normal / Work -->
+                  <g id="eyes-normal">
+                    <circle cx="139" cy="99" r="3" fill="#18181b" />
+                    <circle cx="161" cy="99" r="3" fill="#18181b" />
+                    <!-- Glasses -->
+                    <rect x="130" y="92" width="17" height="14" rx="3" fill="none" stroke="#18181b" stroke-width="2" />
+                    <rect x="153" y="92" width="17" height="14" rx="3" fill="none" stroke="#18181b" stroke-width="2" />
+                    <line x1="147" y1="99" x2="153" y2="99" stroke="#18181b" stroke-width="2" />
+                  </g>
+
+                  <!-- Eyes: Overtime (Intense) -->
+                  <g id="eyes-overtime" class="hidden">
+                    <line x1="133" y1="94" x2="145" y2="99" stroke="#18181b" stroke-width="2.5" />
+                    <line x1="167" y1="94" x2="155" y2="99" stroke="#18181b" stroke-width="2.5" />
+                    <circle cx="139" cy="101" r="3" fill="#dc2626" />
+                    <circle cx="161" cy="101" r="3" fill="#dc2626" />
+                    <!-- Sweat Drop -->
+                    <path d="M182 86 Q187 95 182 99 Q177 95 182 86 Z" fill="#38bdf8" stroke="#18181b" stroke-width="1.5" />
+                  </g>
+
+                  <!-- Eyes: Slacking (Happy Chill) -->
+                  <g id="eyes-slacking" class="hidden">
+                    <path d="M134 100 Q139 94 144 100" fill="none" stroke="#18181b" stroke-width="2.5" stroke-linecap="round" />
+                    <path d="M156 100 Q161 94 166 100" fill="none" stroke="#18181b" stroke-width="2.5" stroke-linecap="round" />
+                    <!-- Blush -->
+                    <ellipse cx="133" cy="107" rx="4" ry="2.5" fill="#fda4af" />
+                    <ellipse cx="167" cy="107" rx="4" ry="2.5" fill="#fda4af" />
+                  </g>
+
+                  <!-- Mouth -->
+                  <path id="worker-mouth" d="M145 113 Q150 117 155 113" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round" />
+                </g>
+
+                <!-- Left & Right Typing Arms -->
+                <g class="arm-left">
+                  <rect x="108" y="138" width="16" height="26" rx="8" fill="#3b82f6" stroke="#18181b" stroke-width="2" />
+                  <circle cx="116" cy="164" r="6" fill="#fef3c7" stroke="#18181b" stroke-width="2" />
+                </g>
+                <g class="arm-right">
+                  <rect x="176" y="138" width="16" height="26" rx="8" fill="#3b82f6" stroke="#18181b" stroke-width="2" />
+                  <circle cx="184" cy="164" r="6" fill="#fef3c7" stroke="#18181b" stroke-width="2" />
+                </g>
+              </g>
+
+              <!-- Desk Surface -->
+              <rect x="16" y="164" width="268" height="14" rx="4" fill="#d97706" stroke="#18181b" stroke-width="2.5" />
+              <rect x="32" y="178" width="14" height="36" fill="#92400e" stroke="#18181b" stroke-width="2.5" />
+              <rect x="254" y="178" width="14" height="36" fill="#92400e" stroke="#18181b" stroke-width="2.5" />
+
+              <!-- Laptop on Desk -->
+              <g>
+                <!-- Laptop Base -->
+                <rect x="105" y="158" width="90" height="6" rx="2" fill="#94a3b8" stroke="#18181b" stroke-width="2" />
+                <!-- Laptop Screen Back -->
+                <rect x="112" y="114" width="76" height="45" rx="5" fill="#e2e8f0" stroke="#18181b" stroke-width="2.5" />
+                <!-- Glowing Screen -->
+                <rect x="117" y="119" width="66" height="35" rx="2" fill="#38bdf8" class="monitor-glow" />
+                <!-- Screen Logo -->
+                <circle cx="150" cy="136" r="6" fill="#ffffff" opacity="0.85" />
+              </g>
+
+              <!-- Coffee Mug & Steam -->
+              <g>
+                <path d="M222 136 Q220 128 224 122" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" class="coffee-steam" />
+                <path d="M230 136 Q233 128 229 122" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" class="coffee-steam-2" />
+                <rect x="216" y="142" width="20" height="22" rx="3" fill="#ffffff" stroke="#18181b" stroke-width="2" />
+                <path d="M236 147 C243 147, 243 158, 236 158" fill="none" stroke="#18181b" stroke-width="2" />
+              </g>
+
+              <!-- Desk Plant -->
+              <g>
+                <polygon points="56,148 74,148 71,164 59,164" fill="#ea580c" stroke="#18181b" stroke-width="2" />
+                <ellipse cx="61" cy="140" rx="5" ry="9" transform="rotate(-20 61 140)" fill="#22c55e" stroke="#18181b" stroke-width="1.8" />
+                <ellipse cx="69" cy="140" rx="5" ry="9" transform="rotate(20 69 140)" fill="#16a34a" stroke="#18181b" stroke-width="1.8" />
+              </g>
+            </svg>
+          </div>
+
+          <!-- Work State Mode Buttons -->
+          <div class="grid grid-cols-3 gap-2 mt-3">
+            <button id="mode-work" onclick="setWorkMode('work')" class="neo-btn bg-amber-300 text-zinc-900 py-2 px-2 rounded-xl text-xs font-extrabold flex flex-col sm:flex-row items-center justify-center gap-1">
+              <span>💻</span>
+              <span id="btn-mode-work">열일 모드 (1x)</span>
+            </button>
+            <button id="mode-overtime" onclick="setWorkMode('overtime')" class="neo-btn bg-white hover:bg-orange-100 text-zinc-900 py-2 px-2 rounded-xl text-xs font-extrabold flex flex-col sm:flex-row items-center justify-center gap-1">
+              <span>🔥</span>
+              <span id="btn-mode-overtime">야근 수당 (1.5x)</span>
+            </button>
+            <button id="mode-slacking" onclick="setWorkMode('slacking')" class="neo-btn bg-white hover:bg-sky-100 text-zinc-900 py-2 px-2 rounded-xl text-xs font-extrabold flex flex-col sm:flex-row items-center justify-center gap-1">
+              <span>🧋</span>
+              <span id="btn-mode-slacking">월급 루팡 (1x)</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN (5 cols): Salary Setup + Snack Purchasing Power -->
+      <div class="lg:col-span-5 flex flex-col gap-6">
+
+        <!-- Salary Configuration Card -->
+        <section class="neo-card p-5 bg-white">
+          <h2 id="setup-title" class="text-base font-black text-zinc-900 mb-3 flex items-center gap-2">
+            ⚙️ 내 월급 설정
+          </h2>
+
+          <!-- Salary Amount & Input Currency -->
+          <div class="space-y-3">
+            <div>
+              <label id="salary-input-label" class="block text-xs font-bold text-zinc-600 mb-1">
+                세후(또는 세전) 월급 입력
+              </label>
+              <div class="flex gap-2">
+                <select id="input-currency" onchange="handleSalaryChange()" class="border-2 border-zinc-900 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-extrabold bg-zinc-50 focus:outline-none">
+                  <option value="KRW">₩ KRW</option>
+                  <option value="JPY">¥ JPY</option>
+                </select>
+                <input
+                  id="salary-input"
+                  type="number"
+                  value="3000000"
+                  min="1"
+                  step="10000"
+                  oninput="handleSalaryChange()"
+                  class="w-full font-mono-num border-2 border-zinc-900 rounded-xl px-3 py-2 text-base font-extrabold text-zinc-900 focus:bg-amber-50 focus:outline-none"
+                />
+              </div>
+              <!-- Quick Preset Buttons -->
+              <div id="salary-presets" class="flex flex-wrap gap-1.5 mt-2">
+                <!-- Populated dynamically based on currency -->
+              </div>
+            </div>
+
+            <!-- Work Hours Input (출퇴근 시간 설정) -->
+            <div class="pt-2 border-t border-dashed border-zinc-200">
+              <div class="flex items-center justify-between mb-1.5">
+                <label id="work-hours-label" class="text-xs font-bold text-zinc-700 flex items-center gap-1">
+                  ⏰ 출퇴근 시간 설정
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-600 cursor-pointer select-none">
+                  <input id="lunch-break-checkbox" type="checkbox" checked onchange="handleWorkHoursChange()" class="rounded border-zinc-900 text-zinc-900 focus:ring-0" />
+                  <span id="lunch-break-label">점심시간 1시간 제외 (12:00~13:00)</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="bg-zinc-50 border-2 border-zinc-900 rounded-xl px-2.5 py-1.5">
+                  <span id="start-time-label" class="block text-[10px] font-bold text-zinc-500">출근 시간</span>
+                  <input id="start-time-input" type="time" value="09:00" onchange="handleWorkHoursChange()" class="w-full font-mono-num text-sm font-extrabold bg-transparent text-zinc-900 focus:outline-none" />
+                </div>
+                <div class="bg-zinc-50 border-2 border-zinc-900 rounded-xl px-2.5 py-1.5">
+                  <span id="end-time-label" class="block text-[10px] font-bold text-zinc-500">퇴근 시간</span>
+                  <input id="end-time-input" type="time" value="18:00" onchange="handleWorkHoursChange()" class="w-full font-mono-num text-sm font-extrabold bg-transparent text-zinc-900 focus:outline-none" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Calculation Standard Selector -->
+            <div>
+              <label id="calc-basis-label" class="block text-xs font-bold text-zinc-600 mb-1">
+                계산 기준 시간
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="basis-work" onclick="setCalcBasis('work')" class="neo-btn bg-zinc-900 text-white py-2 px-2.5 rounded-xl text-xs font-bold text-center">
+                  <div id="basis-work-title">근무시간 기준</div>
+                  <div id="basis-work-sub" class="text-[10px] opacity-80 font-normal">월 21.75일 (실근무 환산)</div>
+                </button>
+                <button id="basis-full" onclick="setCalcBasis('full')" class="neo-btn bg-white text-zinc-800 py-2 px-2.5 rounded-xl text-xs font-bold text-center">
+                  <div id="basis-full-title">24시간 풀가동</div>
+                  <div id="basis-full-sub" class="text-[10px] opacity-70 font-normal">30일 720시간 (수면 포함)</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Real-Time Snack & Item Purchasing Power Card -->
+        <section class="neo-card p-5 bg-white flex-1 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h2 id="snack-title" class="text-base font-black text-zinc-900 flex items-center gap-1.5">
+              🍙 실시간 간식 환산기
+            </h2>
+            <span id="snack-market-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 border border-zinc-900">
+              🇰🇷 한국 편의점 시세
+            </span>
+          </div>
+
+          <!-- Snack Basis Switcher (Today's Total vs Session Live) -->
+          <div class="flex items-center justify-between gap-2 bg-zinc-100 p-1 rounded-xl border border-zinc-300 mb-3">
+            <button id="snack-basis-today" onclick="setSnackBasis('today')" class="flex-1 py-1 px-2 rounded-lg text-[11px] font-extrabold bg-zinc-900 text-white transition">
+              🕒 오늘 현재까지 번 돈 기준
+            </button>
+            <button id="snack-basis-session" onclick="setSnackBasis('session')" class="flex-1 py-1 px-2 rounded-lg text-[11px] font-extrabold text-zinc-600 hover:text-zinc-900 transition">
+              ⚡ 접속 후 실시간 누적 기준
+            </button>
+          </div>
+
+          <!-- Next Snack Progress Bar -->
+          <div class="bg-amber-50 border-2 border-zinc-900 rounded-xl p-3 mb-4">
+            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+              <span id="next-snack-label" class="text-zinc-700">다음 목표: 삼각김밥</span>
+              <span id="next-snack-eta" class="font-mono-num text-amber-800">남은 시간: --초</span>
+            </div>
+            <div class="w-full h-3 bg-white border border-zinc-900 rounded-full overflow-hidden">
+              <div id="next-snack-bar" class="h-full bg-amber-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Snack List Grid -->
+          <div id="snack-list" class="space-y-2.5 overflow-y-auto max-h-[300px] pr-1">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Custom Item Adder -->
+          <form onsubmit="addCustomSnack(event)" class="mt-4 pt-3 border-t-2 border-dashed border-zinc-200">
+            <div id="custom-snack-label" class="text-xs font-bold text-zinc-600 mb-1.5">
+              ➕ 나만의 목표 아이템 추가
+            </div>
+            <div class="flex gap-1.5">
+              <input id="custom-name" type="text" placeholder="예: 치킨 / ラーメン" required class="w-1/2 border-2 border-zinc-900 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:outline-none" />
+              <input id="custom-price" type="number" min="1" placeholder="가격" required class="w-1/3 font-mono-num border-2 border-zinc-900 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:outline-none" />
+              <button type="submit" id="custom-add-btn" class="neo-btn bg-amber-300 px-3 py-1.5 rounded-lg text-xs font-black shrink-0">
+                추가
+              </button>
+            </div>
+          </form>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT LOGIC                                          -->
+  <!-- ========================================================= -->
+  <script>
+    // -----------------------------------------------------------
+    // 1. STATE & CONFIGURATION
+    // -----------------------------------------------------------
+    const state = {
+      lang: 'ko',                 // 'ko' | 'ja'
+      displayCurrency: 'KRW',     // 'KRW' | 'JPY'
+      inputCurrency: 'KRW',       // 'KRW' | 'JPY'
+      monthlySalary: 3000000,     // in inputCurrency
+      calcBasis: 'work',          // 'work' (209h) | 'full' (720h)
+      workMode: 'work',           // 'work' (1x) | 'overtime' (1.5x) | 'slacking' (1x)
+      isRunning: true,
+      soundEnabled: false,
+      bossMode: false,
+
+      // Exchange Rate: 1 KRW in JPY (Default fallback: 100 JPY = 830 KRW => 1 KRW = 0.12048 JPY)
+      krwToJpy: 100 / 830,
+      fxLive: false,
+
+      // Work Schedule Settings
+      startTime: '09:00',
+      endTime: '18:00',
+      excludeLunch: true,
+
+      // Snack basis: 'today' (current clock earned today) | 'session' (earned since opening page)
+      snackBasis: 'today',
+
+      // Accumulated session earnings stored canonically in KRW
+      earnedKRW: 0,
+      elapsedSeconds: 0,
+      lastFrameTime: performance.now(),
+
+      // Track unlocked snack counts to trigger popups
+      unlockedCounts: {},
+      customSnacks: []
+    };
+
+    // -----------------------------------------------------------
+    // 2. LOCALIZATION DICTIONARY (Korean & Japanese)
+    // -----------------------------------------------------------
+    const i18n = {
+      ko: {
+        appTitle: '실시간 월급 카운터',
+        appSubtitle: '숨만 쉬어도 내 통장에 쌓이는 초당 급여 시뮬레이터',
+        soundOn: '효과음 ON',
+        soundOff: '효과음 OFF',
+        bossBtn: '보스 키 (ESC)',
+        fxLive: '실시간 환율 적용 중:',
+        fxFallback: '기준 환율 적용 중:',
+        fxSource: '한·일 통화 실시간 상호 변환 지원',
+        liveRunning: '실시간 적립 중',
+        livePaused: '일시정지됨',
+        overtimeBadge: '🔥 야근 1.5x',
+        viewCurrency: '표시 통화:',
+        earnedCaption: '접속 후 실시간 적립액',
+        todayClockTitle: '현재 시각 기준 오늘 번 돈',
+        dailyGoalLabel: '오늘 일급:',
+        statusBeforeWork: '🌅 출근 전',
+        statusWorking: '💼 근무 중',
+        statusLunch: '🍱 점심시간',
+        statusAfterWork: '🎉 퇴근 완료!',
+        statusOvertimeAfter: '🔥 야근 수당 적립 중',
+        workHoursLabel: '⏰ 출퇴근 시간 설정',
+        lunchBreakLabel: '점심시간 1시간 제외 (12:00~13:00)',
+        startTimeLabel: '출근 시간',
+        endTimeLabel: '퇴근 시간',
+        snackBasisToday: '🕒 오늘 번 돈 기준',
+        snackBasisSession: '⚡ 접속 후 누적 기준',
+        rateSec: '초당 급여',
+        rateMin: '분당 급여',
+        rateHour: '시급 환산',
+        pause: '일시정지',
+        resume: '다시 시작',
+        simHour: '⏩ +1시간 일한 셈 치기',
+        reset: '🔄 초기화',
+        stageTitle: '🏢 실시간 업무 현장 (클릭하면 보너스 동전!)',
+        autoTimeHint: '⏰ 출퇴근 시간 연동됨',
+        modeWork: '열일 모드 (1x)',
+        modeOvertime: '야근 수당 (1.5x)',
+        modeSlacking: '월급 루팡 (1x)',
+        setupTitle: '⚙️ 내 월급 & 근무 설정',
+        salaryInputLabel: '세후(또는 세전) 월급 입력',
+        calcBasisLabel: '계산 기준 시간',
+        basisWorkTitle: '근무시간 기준',
+        basisWorkSub: '월 21.75일 (실근무 환산)',
+        basisFullTitle: '24시간 풀가동',
+        basisFullSub: '30일 720시간 (수면 포함)',
+        snackTitle: '🍙 실시간 간식 환산기',
+        marketBadgeKR: '🇰🇷 한국 편의점 시세',
+        marketBadgeJP: '🇯🇵 일본 편의점 시세',
+        nextTarget: '다음 목표:',
+        remainingSec: '남은 시간:',
+        secUnit: '초',
+        achieved: '달성 완료!',
+        customLabel: '➕ 나만의 목표 아이템 추가',
+        customNamePh: '예: 치킨 / 커피',
+        customPricePh: '가격',
+        customAdd: '추가',
+        toastUnlocked: '달성! 🎉',
+        toastSimHour: '1시간 분량의 급여가 추가되었습니다!',
+        speeches: {
+          work: [
+            '"오늘도 키보드 두드리며 월급 채굴 중..."',
+            '"방금 또 몇 십 원 벌었다! 집중 집중!"',
+            '"퇴근 시간까지 1초마다 통장이 두둑해진다."'
+          ],
+          overtime: [
+            '"야근 수당 1.5배 가동! 불꽃 타이핑!!"',
+            '"지금 이 순간 시급이 폭발하고 있다...!"',
+            '"내일의 나에게 체력을 빌리고 급여를 얻는다!"'
+          ],
+          slacking: [
+            '"화장실 다녀오는 동안에도 돈이 들어온다..."',
+            '"숨만 쉬고 멍때려도 초당 급여 적립 중~"',
+            '"합법적 월급 루팡! 커피 한 잔의 여유 ☕"'
+          ]
+        }
+      },
+      ja: {
+        appTitle: 'リアルタイムお給料カウンター',
+        appSubtitle: '息をしているだけで口座に貯まる秒速給与シミュレーター',
+        soundOn: '効果音 ON',
+        soundOff: '効果音 OFF',
+        bossBtn: 'ボスキー (ESC)',
+        fxLive: 'リアルタイム為替レート:',
+        fxFallback: '基準為替レート:',
+        fxSource: '日韓通貨のリアルタイム相互換算に対応',
+        liveRunning: 'リアルタイム発生中',
+        livePaused: '一時停止中',
+        overtimeBadge: '🔥 残業 1.5倍',
+        viewCurrency: '表示通貨:',
+        earnedCaption: 'ページを開いてからの累積額',
+        todayClockTitle: '現在時刻までに今日稼いだ額',
+        dailyGoalLabel: '本日の日給:',
+        statusBeforeWork: '🌅 出勤前',
+        statusWorking: '💼 勤務中',
+        statusLunch: '🍱 お昼休み',
+        statusAfterWork: '🎉 退勤完了！',
+        statusOvertimeAfter: '🔥 残業代発生中',
+        workHoursLabel: '⏰ 出退勤時間の設定',
+        lunchBreakLabel: '昼休み1時間除外 (12:00~13:00)',
+        startTimeLabel: '出勤時間',
+        endTimeLabel: '退勤時間',
+        snackBasisToday: '🕒 本日の獲得額基準',
+        snackBasisSession: '⚡ 接続後の累積基準',
+        rateSec: '秒給',
+        rateMin: '分給',
+        rateHour: '時給換算',
+        pause: '一時停止',
+        resume: '再開する',
+        simHour: '⏩ +1時間働いたことにする',
+        reset: '🔄 リセット',
+        stageTitle: '🏢 リアルタイム業務現場（クリックでコイン獲得！）',
+        autoTimeHint: '⏰ 出退勤時間と連動中',
+        modeWork: '通常業務 (1x)',
+        modeOvertime: '残業モード (1.5x)',
+        modeSlacking: 'サボり中 (1x)',
+        setupTitle: '⚙️ お給料＆勤務時間の設定',
+        salaryInputLabel: '月給（手取り・額面）を入力',
+        calcBasisLabel: '計算基準時間',
+        basisWorkTitle: '労働時間基準',
+        basisWorkSub: '月21.75日 (実労働換算)',
+        basisFullTitle: '24時間フル稼働',
+        basisFullSub: '30日720時間 (睡眠含む)',
+        snackTitle: '🍙 リアルタイムおやつ換算機',
+        marketBadgeKR: '🇰🇷 韓国コンビニ物価',
+        marketBadgeJP: '🇯🇵 日本コンビニ物価',
+        nextTarget: '次の目標:',
+        remainingSec: 'あと:',
+        secUnit: '秒',
+        achieved: '達成済み！',
+        customLabel: '➕ マイ目標アイテムを追加',
+        customNamePh: '例: ラーメン / 焼肉',
+        customPricePh: '価格',
+        customAdd: '追加',
+        toastUnlocked: '達成！🎉',
+        toastSimHour: '1時間分のお給料を追加しました！',
+        speeches: {
+          work: [
+            '「今日もキーボードを叩いてお給料を採掘中…」',
+            '「今また数十円稼いだ！集中、集中！」',
+            '「定時まで1秒ごとに口座が潤っていく〜」'
+          ],
+          overtime: [
+            '「残業代1.5倍発動！炎のタイピング！！」',
+            '「今この瞬間、時給が爆発している…！」',
+            '「明日の自分から体力を借りて稼ぐぞ！」'
+          ],
+          slacking: [
+            '「トイレに行ってる間もお金が入ってくる…」',
+            '「息をしてボーッとしてても秒給発生中〜」',
+            '「合法的な給料泥棒！コーヒー最高 ☕」'
+          ]
+        }
+      }
+    };
+
+    // -----------------------------------------------------------
+    // 3. SNACK PRESETS & SALARY PRESETS
+    // -----------------------------------------------------------
+    const snackPresets = {
+      KRW: [
+        { id: 'kr_onigiri', icon: '🍙', nameKo: '삼각김밥', nameJa: 'おにぎり (韓国)', price: 1500 },
+        { id: 'kr_coffee', icon: '☕', nameKo: '편의점 아메리카노', nameJa: 'コンビニコーヒー (韓国)', price: 2000 },
+        { id: 'kr_ramen', icon: '🍜', nameKo: '컵라면', nameJa: 'カップラーメン (韓国)', price: 1500 },
+        { id: 'kr_beer', icon: '🍺', nameKo: '편의점 캔맥주', nameJa: '缶ビール (韓国)', price: 2800 },
+        { id: 'kr_meal', icon: '🍲', nameKo: '국밥 한 그릇', nameJa: 'クッパ1杯 (韓国)', price: 10000 }
+      ],
+      JPY: [
+        { id: 'jp_coffee', icon: '☕', nameKo: '일본 편의점 커피', nameJa: 'コンビニコーヒー', price: 150 },
+        { id: 'jp_onigiri', icon: '🍙', nameKo: '일본 오니기리', nameJa: 'コンビニおにぎり', price: 190 },
+        { id: 'jp_ramen', icon: '🍜', nameKo: '일본 컵라면', nameJa: 'カップラーメン', price: 250 },
+        { id: 'jp_highball', icon: '🍺', nameKo: '편의점 하이볼/맥주', nameJa: '缶ハイボール・ビール', price: 260 },
+        { id: 'jp_ichiran', icon: '🍥', nameKo: '라멘 한 그릇', nameJa: 'ラーメン1杯', price: 1000 }
+      ]
+    };
+
+    // -----------------------------------------------------------
+    // 4. LIVE EXCHANGE RATE & SOUND EFFECTS (Web Audio API)
+    // -----------------------------------------------------------
+    async function fetchLiveExchangeRate() {
+      try {
+        const res = await fetch('https://api.frankfurter.app/latest?from=JPY&to=KRW');
+        if (!res.ok) throw new Error('FX fetch failed');
+        const data = await res.json();
+        if (data && data.rates && data.rates.KRW) {
+          const krwPer1Jpy = data.rates.KRW;
+          state.krwToJpy = 1 / krwPer1Jpy;
+          state.fxLive = true;
+          updateFxBanner();
+        }
+      } catch (e) {
+        state.fxLive = false;
+        updateFxBanner();
+      }
+    }
+
+    function updateFxBanner() {
+      const dict = i18n[state.lang];
+      const krwPer100Jpy = (100 / state.krwToJpy).toFixed(2);
+      document.getElementById('fx-status-text').textContent = state.fxLive ? dict.fxLive : dict.fxFallback;
+      document.getElementById('fx-rate-display').textContent = `100 JPY = ${krwPer100Jpy} KRW`;
+      document.getElementById('fx-source-text').textContent = dict.fxSource;
+    }
+
+    let audioCtx = null;
+    function playCoinSound() {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(987.77, now); // B5
+        osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const dict = i18n[state.lang];
+      document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = state.soundEnabled ? dict.soundOn : dict.soundOff;
+      if (state.soundEnabled) playCoinSound();
+    }
+
+    // -----------------------------------------------------------
+    // 5. SALARY & RATE CALCULATIONS (With Work Hours Support)
+    // -----------------------------------------------------------
+    function parseTimeToSeconds(timeStr) {
+      const [h, m] = (timeStr || '09:00').split(':').map(Number);
+      return (h * 3600) + (m * 60);
+    }
+
+    function getWorkScheduleInfo() {
+      let startSec = parseTimeToSeconds(state.startTime);
+      let endSec = parseTimeToSeconds(state.endTime);
+      if (endSec <= startSec) {
+        endSec += 24 * 3600; // Handle overnight shifts gracefully
+      }
+
+      const rawSpanSec = endSec - startSec;
+      // Lunch break 12:00 (43200s) ~ 13:00 (46800s) overlap calculation
+      const lunchStart = 12 * 3600;
+      const lunchEnd = 13 * 3600;
+      let lunchOverlapSec = 0;
+
+      if (state.excludeLunch && rawSpanSec > 4 * 3600) {
+        const overlapStart = Math.max(startSec, lunchStart);
+        const overlapEnd = Math.min(endSec, lunchEnd);
+        lunchOverlapSec = Math.max(0, overlapEnd - overlapStart);
+      }
+
+      const netWorkSec = Math.max(60, rawSpanSec - lunchOverlapSec);
+      return { startSec, endSec, lunchStart, lunchEnd, lunchOverlapSec, netWorkSec };
+    }
+
+    function getMonthlySalaryInKRW() {
+      if (state.inputCurrency === 'KRW') {
+        return state.monthlySalary;
+      } else {
+        return state.monthlySalary / state.krwToJpy;
+      }
+    }
+
+    function getDailySalaryKRW() {
+      const monthlyKRW = getMonthlySalaryInKRW();
+      // Average working days per month = 21.75 (or 30 days in 24h full mode)
+      const days = state.calcBasis === 'work' ? 21.75 : 30;
+      return monthlyKRW / days;
+    }
+
+    function getBasePerSecondKRW() {
+      const monthlyKRW = getMonthlySalaryInKRW();
+      if (state.calcBasis === 'full') {
+        return monthlyKRW / (720 * 3600);
+      }
+      const { netWorkSec } = getWorkScheduleInfo();
+      const dailyKRW = getDailySalaryKRW();
+      return dailyKRW / netWorkSec;
+    }
+
+    function getTodayClockEarningsKRW() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + (now.getMilliseconds() / 1000);
+      const { startSec, endSec, lunchStart, lunchEnd, lunchOverlapSec, netWorkSec } = getWorkScheduleInfo();
+
+      const dailyKRW = getDailySalaryKRW();
+      const perSecKRW = dailyKRW / netWorkSec;
+      const dict = i18n[state.lang];
+
+      // 24-hour full mode: calculates simply from 00:00:00 today
+      if (state.calcBasis === 'full') {
+        const fullEarned = (nowSec / 86400) * dailyKRW;
+        const pct = Math.min(100, (nowSec / 86400) * 100);
+        return {
+          earnedKRW: fullEarned,
+          dailyKRW,
+          progressPct: pct,
+          statusText: dict.statusWorking,
+          statusType: 'working',
+          clockStr: now.toTimeString().slice(0, 8)
+        };
+      }
+
+      // 1. Before work starts
+      if (nowSec < startSec) {
+        return {
+          earnedKRW: 0,
+          dailyKRW,
+          progressPct: 0,
+          statusText: dict.statusBeforeWork,
+          statusType: 'before',
+          clockStr: now.toTimeString().slice(0, 8)
+        };
+      }
+
+      // 2. After work ends
+      if (nowSec >= endSec) {
+        let extraOvertimeKRW = 0;
+        let statusText = dict.statusAfterWork;
+        let statusType = 'after';
+
+        if (state.workMode === 'overtime') {
+          const overtimeSec = nowSec - endSec;
+          extraOvertimeKRW = overtimeSec * perSecKRW * 1.5;
+          statusText = dict.statusOvertimeAfter;
+          statusType = 'overtime';
+        }
+
+        return {
+          earnedKRW: dailyKRW + extraOvertimeKRW,
+          dailyKRW,
+          progressPct: 100,
+          statusText,
+          statusType,
+          clockStr: now.toTimeString().slice(0, 8)
+        };
+      }
+
+      // 3. During working hours
+      let workedSec = nowSec - startSec;
+      let isLunchNow = false;
+
+      if (lunchOverlapSec > 0) {
+        if (nowSec >= lunchEnd) {
+          workedSec -= lunchOverlapSec;
+        } else if (nowSec > lunchStart) {
+          workedSec -= (nowSec - lunchStart);
+          isLunchNow = true;
+        }
+      }
+
+      workedSec = Math.max(0, Math.min(netWorkSec, workedSec));
+      const pct = Math.min(100, (workedSec / netWorkSec) * 100);
+      const earnedKRW = workedSec * perSecKRW;
+
+      return {
+        earnedKRW,
+        dailyKRW,
+        progressPct: pct,
+        statusText: isLunchNow ? dict.statusLunch : dict.statusWorking,
+        statusType: isLunchNow ? 'lunch' : 'working',
+        clockStr: now.toTimeString().slice(0, 8)
+      };
+    }
+
+    function getActiveMultiplier() {
+      return state.workMode === 'overtime' ? 1.5 : 1.0;
+    }
+
+    function convertFromKRW(amountKRW, targetCurrency) {
+      if (targetCurrency === 'KRW') return amountKRW;
+      return amountKRW * state.krwToJpy;
+    }
+
+    function formatCurrency(val, currency, decimals = 2) {
+      if (currency === 'KRW') {
+        return val.toLocaleString('ko-KR', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      } else {
+        return val.toLocaleString('ja-JP', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+    }
+
+    // -----------------------------------------------------------
+    // 7. UI CONTROLS & EVENT HANDLERS
+    // -----------------------------------------------------------
+    function setLanguage(lang) {
+      state.lang = lang;
+      const dict = i18n[lang];
+
+      // Update language pill buttons
+      const btnKo = document.getElementById('lang-ko');
+      const btnJa = document.getElementById('lang-ja');
+      if (lang === 'ko') {
+        btnKo.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition bg-zinc-900 text-white';
+        btnJa.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition text-zinc-700 hover:bg-zinc-100';
+      } else {
+        btnJa.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition bg-zinc-900 text-white';
+        btnKo.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition text-zinc-700 hover:bg-zinc-100';
+      }
+
+      // Translate static labels
+      document.getElementById('app-title').textContent = dict.appTitle;
+      document.getElementById('app-subtitle').textContent = dict.appSubtitle;
+      document.getElementById('sound-label').textContent = state.soundEnabled ? dict.soundOn : dict.soundOff;
+      document.getElementById('boss-btn-text').textContent = dict.bossBtn;
+      document.getElementById('live-status-label').textContent = state.isRunning ? dict.liveRunning : dict.livePaused;
+      document.getElementById('multiplier-badge').textContent = dict.overtimeBadge;
+      document.getElementById('view-currency-label').textContent = dict.viewCurrency;
+      document.getElementById('earned-caption').textContent = dict.earnedCaption;
+      document.getElementById('today-clock-title').textContent = dict.todayClockTitle;
+      document.getElementById('today-daily-goal-label').textContent = dict.dailyGoalLabel;
+      document.getElementById('work-hours-label').textContent = dict.workHoursLabel;
+      document.getElementById('lunch-break-label').textContent = dict.lunchBreakLabel;
+      document.getElementById('start-time-label').textContent = dict.startTimeLabel;
+      document.getElementById('end-time-label').textContent = dict.endTimeLabel;
+      document.getElementById('snack-basis-today').textContent = dict.snackBasisToday;
+      document.getElementById('snack-basis-session').textContent = dict.snackBasisSession;
+      document.getElementById('rate-sec-label').textContent = dict.rateSec;
+      document.getElementById('rate-min-label').textContent = dict.rateMin;
+      document.getElementById('rate-hour-label').textContent = dict.rateHour;
+      document.getElementById('run-text').textContent = state.isRunning ? dict.pause : dict.resume;
+      document.getElementById('sim-hour-btn').textContent = dict.simHour;
+      document.getElementById('reset-btn').textContent = dict.reset;
+      document.getElementById('stage-title').textContent = dict.stageTitle;
+      document.getElementById('auto-time-hint').textContent = dict.autoTimeHint;
+      document.getElementById('btn-mode-work').textContent = dict.modeWork;
+      document.getElementById('btn-mode-overtime').textContent = dict.modeOvertime;
+      document.getElementById('btn-mode-slacking').textContent = dict.modeSlacking;
+      document.getElementById('setup-title').textContent = dict.setupTitle;
+      document.getElementById('salary-input-label').textContent = dict.salaryInputLabel;
+      document.getElementById('calc-basis-label').textContent = dict.calcBasisLabel;
+      document.getElementById('basis-work-title').textContent = dict.basisWorkTitle;
+      document.getElementById('basis-work-sub').textContent = dict.basisWorkSub;
+      document.getElementById('basis-full-title').textContent = dict.basisFullTitle;
+      document.getElementById('basis-full-sub').textContent = dict.basisFullSub;
+      document.getElementById('snack-title').textContent = dict.snackTitle;
+      document.getElementById('custom-snack-label').textContent = dict.customLabel;
+      document.getElementById('custom-name').placeholder = dict.customNamePh;
+      document.getElementById('custom-price').placeholder = dict.customPricePh;
+      document.getElementById('custom-add-btn').textContent = dict.customAdd;
+
+      updateFxBanner();
+      updateSpeechBubble();
+      renderSnackList();
+      updateUIImmediate();
+    }
+
+    function handleWorkHoursChange() {
+      state.startTime = document.getElementById('start-time-input').value || '09:00';
+      state.endTime = document.getElementById('end-time-input').value || '18:00';
+      state.excludeLunch = document.getElementById('lunch-break-checkbox').checked;
+      state.unlockedCounts = {};
+      renderSnackList();
+      updateUIImmediate();
+    }
+
+    function setSnackBasis(basis) {
+      state.snackBasis = basis;
+      const btnToday = document.getElementById('snack-basis-today');
+      const btnSession = document.getElementById('snack-basis-session');
+      if (basis === 'today') {
+        btnToday.className = 'flex-1 py-1 px-2 rounded-lg text-[11px] font-extrabold bg-zinc-900 text-white transition';
+        btnSession.className = 'flex-1 py-1 px-2 rounded-lg text-[11px] font-extrabold text-zinc-600 hover:text-zinc-900 transition';
+      } else {
+        btnSession.className = 'flex-1 py-1 px-2 rounded-lg text-[11px] font-extrabold bg-zinc-900 text-white transition';
+        btnToday.className = 'flex-1 py-1 px-2 rounded-lg text-[11px] font-extrabold text-zinc-600 hover:text-zinc-900 transition';
+      }
+      state.unlockedCounts = {};
+      renderSnackList();
+      updateSnackProgress();
+    }
+
+    function setDisplayCurrency(curr) {
+      state.displayCurrency = curr;
+      const btnKrw = document.getElementById('disp-KRW');
+      const btnJpy = document.getElementById('disp-JPY');
+      if (curr === 'KRW') {
+        btnKrw.className = 'px-2.5 py-1 text-xs font-extrabold rounded-md bg-amber-300 text-zinc-900';
+        btnJpy.className = 'px-2.5 py-1 text-xs font-extrabold rounded-md text-zinc-600 hover:text-zinc-900';
+      } else {
+        btnJpy.className = 'px-2.5 py-1 text-xs font-extrabold rounded-md bg-amber-300 text-zinc-900';
+        btnKrw.className = 'px-2.5 py-1 text-xs font-extrabold rounded-md text-zinc-600 hover:text-zinc-900';
+      }
+      state.unlockedCounts = {};
+      renderSnackList();
+      updateUIImmediate();
+    }
+
+    function handleSalaryChange() {
+      const inputCurr = document.getElementById('input-currency').value;
+      const val = parseFloat(document.getElementById('salary-input').value);
+      const prevCurr = state.inputCurrency;
+
+      state.inputCurrency = inputCurr;
+      if (prevCurr !== inputCurr) {
+        if (inputCurr === 'JPY') {
+          state.monthlySalary = 300000;
+          document.getElementById('salary-input').value = 300000;
+        } else {
+          state.monthlySalary = 3000000;
+          document.getElementById('salary-input').value = 3000000;
+        }
+        renderSalaryPresets();
+      } else {
+        state.monthlySalary = isNaN(val) || val < 0 ? 0 : val;
+      }
+
+      state.unlockedCounts = {};
+      renderSnackList();
+      updateUIImmediate();
+    }
+
+    function renderSalaryPresets() {
+      const container = document.getElementById('salary-presets');
+      const presets = state.inputCurrency === 'KRW'
+        ? [
+            { label: '250만', val: 2500000 },
+            { label: '300만', val: 3000000 },
+            { label: '400만', val: 4000000 },
+            { label: '500만', val: 5000000 }
+          ]
+        : [
+            { label: '25万円', val: 250000 },
+            { label: '30万円', val: 300000 },
+            { label: '40万円', val: 400000 },
+            { label: '50万円', val: 500000 }
+          ];
+
+      container.innerHTML = presets.map(p => `
+        <button type="button" onclick="applySalaryPreset(${p.val})" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-zinc-100 hover:bg-amber-200 border border-zinc-300 text-zinc-800 transition">
+          ${p.label}
+        </button>
+      `).join('');
+    }
+
+    function applySalaryPreset(val) {
+      document.getElementById('salary-input').value = val;
+      state.monthlySalary = val;
+      state.unlockedCounts = {};
+      renderSnackList();
+      updateUIImmediate();
+    }
+
+    function setCalcBasis(basis) {
+      state.calcBasis = basis;
+      const btnWork = document.getElementById('basis-work');
+      const btnFull = document.getElementById('basis-full');
+      if (basis === 'work') {
+        btnWork.className = 'neo-btn bg-zinc-900 text-white py-2 px-2.5 rounded-xl text-xs font-bold text-center';
+        btnFull.className = 'neo-btn bg-white text-zinc-800 py-2 px-2.5 rounded-xl text-xs font-bold text-center';
+      } else {
+        btnFull.className = 'neo-btn bg-zinc-900 text-white py-2 px-2.5 rounded-xl text-xs font-bold text-center';
+        btnWork.className = 'neo-btn bg-white text-zinc-800 py-2 px-2.5 rounded-xl text-xs font-bold text-center';
+      }
+      state.unlockedCounts = {};
+      renderSnackList();
+      updateUIImmediate();
+    }
+
+    // -----------------------------------------------------------
+    // 8. WORKER GRAPHIC MODES, COINS, BOSS KEY & TOASTS
+    // -----------------------------------------------------------
+    function setWorkMode(mode) {
+      state.workMode = mode;
+      const svg = document.getElementById('worker-svg');
+      svg.classList.remove('state-work', 'state-overtime', 'state-slacking');
+      svg.classList.add(`state-${mode}`);
+
+      // Toggle SVG sub-layers
+      document.getElementById('overtime-fx').classList.toggle('hidden', mode !== 'overtime');
+      document.getElementById('eyes-normal').classList.toggle('hidden', mode !== 'work');
+      document.getElementById('eyes-overtime').classList.toggle('hidden', mode !== 'overtime');
+      document.getElementById('eyes-slacking').classList.toggle('hidden', mode !== 'slacking');
+      document.getElementById('multiplier-badge').classList.toggle('hidden', mode !== 'overtime');
+
+      // Update Mode Button Styles
+      ['work', 'overtime', 'slacking'].forEach(m => {
+        const btn = document.getElementById(`mode-${m}`);
+        if (m === mode) {
+          btn.className = 'neo-btn bg-amber-300 text-zinc-900 py-2 px-2 rounded-xl text-xs font-extrabold flex flex-col sm:flex-row items-center justify-center gap-1';
+        } else {
+          btn.className = 'neo-btn bg-white hover:bg-zinc-100 text-zinc-900 py-2 px-2 rounded-xl text-xs font-extrabold flex flex-col sm:flex-row items-center justify-center gap-1';
+        }
+      });
+
+      updateSpeechBubble();
+      updateUIImmediate();
+    }
+
+    function updateSpeechBubble() {
+      const speeches = i18n[state.lang].speeches[state.workMode];
+      const randomMsg = speeches[Math.floor(Math.random() * speeches.length)];
+      document.getElementById('speech-bubble').textContent = randomMsg;
+    }
+
+    function toggleRunning() {
+      state.isRunning = !state.isRunning;
+      const dict = i18n[state.lang];
+      document.getElementById('run-icon').textContent = state.isRunning ? '⏸️' : '▶️';
+      document.getElementById('run-text').textContent = state.isRunning ? dict.pause : dict.resume;
+      document.getElementById('live-status-label').textContent = state.isRunning ? dict.liveRunning : dict.livePaused;
+      if (state.isRunning) {
+        state.lastFrameTime = performance.now();
+      }
+    }
+
+    function addSimulatedHour() {
+      const perHourKRW = getBasePerSecondKRW() * getActiveMultiplier() * 3600;
+      state.earnedKRW += perHourKRW;
+      state.elapsedSeconds += 3600;
+      showToast(i18n[state.lang].toastSimHour);
+      spawnCoinBurst();
+      playCoinSound();
+      updateUIImmediate();
+    }
+
+    function resetCounter() {
+      state.earnedKRW = 0;
+      state.elapsedSeconds = 0;
+      if (state.snackBasis === 'session') {
+        state.unlockedCounts = {};
+      }
+      renderSnackList();
+      updateUIImmediate();
+    }
+
+    function spawnCoinBurst(event) {
+      const stage = document.getElementById('character-stage');
+      if (!stage) return;
+      const rect = stage.getBoundingClientRect();
+      const x = event ? (event.clientX - rect.left) : (rect.width * 0.5);
+      const y = event ? (event.clientY - rect.top) : (rect.height * 0.45);
+
+      const icons = state.displayCurrency === 'KRW' ? ['🪙', '💵', '💰'] : ['🪙', '💴', '💰'];
+      for (let i = 0; i < 3; i++) {
+        const el = document.createElement('div');
+        el.className = 'coin-particle text-xl select-none';
+        el.textContent = icons[Math.floor(Math.random() * icons.length)];
+        el.style.left = `${x + (Math.random() * 44 - 22)}px`;
+        el.style.top = `${y + (Math.random() * 20 - 10)}px`;
+        stage.appendChild(el);
+        setTimeout(() => el.remove(), 1100);
+      }
+      if (event) playCoinSound();
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'bg-zinc-900 text-white border-2 border-amber-300 shadow-lg rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all duration-300';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function toggleBossMode() {
+      state.bossMode = !state.bossMode;
+      document.getElementById('boss-screen').classList.toggle('hidden', !state.bossMode);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        toggleBossMode();
+      }
+    });
+
+    // -----------------------------------------------------------
+    // 9. SNACK PURCHASING POWER ENGINE
+    // -----------------------------------------------------------
+    function getSnackSourceKRW() {
+      if (state.snackBasis === 'today') {
+        return getTodayClockEarningsKRW().earnedKRW;
+      }
+      return state.earnedKRW;
+    }
+
+    function getActiveSnackList() {
+      const base = snackPresets[state.displayCurrency];
+      const customs = state.customSnacks.filter(item => item.currency === state.displayCurrency);
+      return [...base, ...customs];
+    }
+
+    function addCustomSnack(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('custom-name');
+      const priceInput = document.getElementById('custom-price');
+      const name = nameInput.value.trim();
+      const price = parseFloat(priceInput.value);
+
+      if (!name || isNaN(price) || price <= 0) return;
+
+      state.customSnacks.push({
+        id: 'custom_' + Date.now(),
+        icon: '🎁',
+        nameKo: name,
+        nameJa: name,
+        price: price,
+        currency: state.displayCurrency
+      });
+
+      nameInput.value = '';
+      priceInput.value = '';
+      renderSnackList();
+    }
+
+    function renderSnackList() {
+      const dict = i18n[state.lang];
+      const badge = document.getElementById('snack-market-badge');
+      badge.textContent = state.displayCurrency === 'KRW' ? dict.marketBadgeKR : dict.marketBadgeJP;
+
+      const listEl = document.getElementById('snack-list');
+      const items = getActiveSnackList();
+      const earnedInDisplay = convertFromKRW(getSnackSourceKRW(), state.displayCurrency);
+      const unit = state.displayCurrency === 'KRW' ? '원' : '円';
+
+      listEl.innerHTML = items.map(item => {
+        const label = state.lang === 'ko' ? item.nameKo : item.nameJa;
+        const count = Math.floor(earnedInDisplay / item.price);
+        const progress = Math.min(100, ((earnedInDisplay % item.price) / item.price) * 100);
+
+        return `
+          <div class="p-2.5 rounded-xl border-2 ${count > 0 ? 'border-zinc-900 bg-amber-50/60' : 'border-zinc-200 bg-zinc-50'} transition">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">${item.icon}</span>
+                <div>
+                  <div class="text-xs font-extrabold text-zinc-900">${label}</div>
+                  <div class="text-[11px] font-mono-num text-zinc-500">${item.price.toLocaleString()}${unit}</div>
+                </div>
+              </div>
+              <div class="font-mono-num text-sm font-black px-2.5 py-0.5 rounded-lg border ${count > 0 ? 'bg-amber-300 border-zinc-900 text-zinc-900' : 'bg-white border-zinc-300 text-zinc-400'}">
+                x ${count}
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-white rounded-full overflow-hidden border border-zinc-300">
+              <div class="h-full bg-emerald-500 transition-all duration-150" style="width: ${progress}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSnackProgress() {
+      const items = getActiveSnackList();
+      if (!items.length) return;
+
+      const earnedInDisplay = convertFromKRW(getSnackSourceKRW(), state.displayCurrency);
+      const perSecInDisplay = convertFromKRW(getBasePerSecondKRW() * getActiveMultiplier(), state.displayCurrency);
+      const dict = i18n[state.lang];
+
+      // Initialize counts silently on first pass if switching to 'today' so we don't spam 10 toasts at once
+      const isInitialSync = Object.keys(state.unlockedCounts).length === 0;
+
+      // Check unlocks for toast popups
+      items.forEach(item => {
+        const count = Math.floor(earnedInDisplay / item.price);
+        const prev = state.unlockedCounts[item.id] ?? (isInitialSync ? count : 0);
+        if (isInitialSync) {
+          state.unlockedCounts[item.id] = count;
+        } else if (count > prev) {
+          state.unlockedCounts[item.id] = count;
+          const label = state.lang === 'ko' ? item.nameKo : item.nameJa;
+          showToast(`${item.icon} ${label} x${count} ${dict.toastUnlocked}`);
+          spawnCoinBurst();
+          playCoinSound();
+          renderSnackList();
+        }
+      });
+
+      // Find the next cheapest item not yet reached, or track progress on the 1st item
+      let targetItem = items.find(i => earnedInDisplay < i.price) || items[0];
+      const remainder = earnedInDisplay % targetItem.price;
+      const pct = Math.min(100, (remainder / targetItem.price) * 100);
+      const remainingAmount = targetItem.price - remainder;
+      const etaSec = perSecInDisplay > 0 ? Math.ceil(remainingAmount / perSecInDisplay) : 0;
+
+      const targetName = state.lang === 'ko' ? targetItem.nameKo : targetItem.nameJa;
+      document.getElementById('next-snack-label').textContent = `${dict.nextTarget} ${targetItem.icon} ${targetName}`;
+      document.getElementById('next-snack-eta').textContent = `${dict.remainingSec} ${etaSec}${dict.secUnit}`;
+      document.getElementById('next-snack-bar').style.width = `${pct}%`;
+
+      // Update mini progress bars & counts smoothly
+      const bars = document.querySelectorAll('#snack-list > div');
+      items.forEach((item, idx) => {
+        if (!bars[idx]) return;
+        const count = Math.floor(earnedInDisplay / item.price);
+        const countBadge = bars[idx].querySelector('div.font-mono-num.text-sm');
+        if (countBadge && countBadge.textContent.trim() !== `x ${count}`) {
+          renderSnackList();
+          return;
+        }
+        const barFill = bars[idx].querySelector('div.bg-emerald-500');
+        if (barFill) {
+          const p = Math.min(100, ((earnedInDisplay % item.price) / item.price) * 100);
+          barFill.style.width = `${p}%`;
+        }
+      });
+    }
+
+    // -----------------------------------------------------------
+    // 10. MAIN REAL-TIME ANIMATION LOOP (60fps)
+    // -----------------------------------------------------------
+    function formatElapsed(secTotal) {
+      const h = Math.floor(secTotal / 3600);
+      const m = Math.floor((secTotal % 3600) / 60);
+      const s = Math.floor(secTotal % 60);
+      return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+    }
+
+    function updateUIImmediate() {
+      const dispCurr = state.displayCurrency;
+      const secCurr = dispCurr === 'KRW' ? 'JPY' : 'KRW';
+      const unitShort = dispCurr === 'KRW' ? '원' : '円';
+      const secUnitShort = secCurr === 'KRW' ? '원' : '円';
+
+      // 1. Session Real-Time Counter
+      const earnedDisp = convertFromKRW(state.earnedKRW, dispCurr);
+      const earnedSec = convertFromKRW(state.earnedKRW, secCurr);
+
+      document.getElementById('main-counter').textContent = formatCurrency(earnedDisp, dispCurr, 2);
+      document.getElementById('main-currency-unit').textContent =
+        dispCurr === 'KRW' ? (state.lang === 'ko' ? '원' : 'ウォン (KRW)') : (state.lang === 'ko' ? '엔 (JPY)' : '円');
+
+      document.getElementById('secondary-counter').textContent = formatCurrency(earnedSec, secCurr, 2);
+      document.getElementById('secondary-currency-unit').textContent =
+        secCurr === 'KRW' ? 'KRW (원)' : 'JPY (円)';
+
+      // 2. Today's Clock-Based Earnings & Progress
+      const todayInfo = getTodayClockEarningsKRW();
+      const todayDisp = convertFromKRW(todayInfo.earnedKRW, dispCurr);
+      const todaySecDisp = convertFromKRW(todayInfo.earnedKRW, secCurr);
+      const dailyGoalDisp = convertFromKRW(todayInfo.dailyKRW, dispCurr);
+
+      document.getElementById('current-clock-badge').textContent = todayInfo.clockStr;
+      document.getElementById('today-earned-counter').textContent = formatCurrency(todayDisp, dispCurr, 1);
+      document.getElementById('today-earned-unit').textContent = unitShort;
+      document.getElementById('today-earned-secondary').textContent = formatCurrency(todaySecDisp, secCurr, 0);
+      document.getElementById('today-secondary-unit').textContent = secUnitShort;
+      document.getElementById('today-daily-salary').textContent = `${formatCurrency(dailyGoalDisp, dispCurr, 0)}${unitShort}`;
+
+      const statusBadge = document.getElementById('work-schedule-status');
+      statusBadge.textContent = todayInfo.statusText;
+      if (todayInfo.statusType === 'working') {
+        statusBadge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-950 border border-zinc-900';
+      } else if (todayInfo.statusType === 'after') {
+        statusBadge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-300 text-zinc-900 border border-zinc-900';
+      } else if (todayInfo.statusType === 'overtime') {
+        statusBadge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-500 text-white border border-zinc-900';
+      } else {
+        statusBadge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-zinc-200 text-zinc-800 border border-zinc-900';
+      }
+
+      const { netWorkSec } = getWorkScheduleInfo();
+      const netHoursStr = (netWorkSec / 3600).toFixed(1).replace(/\.0$/, '');
+      const rangeText = state.lang === 'ko'
+        ? `근무: ${state.startTime} ~ ${state.endTime} (실근무 ${netHoursStr}h)`
+        : `勤務: ${state.startTime} ~ ${state.endTime} (実働 ${netHoursStr}h)`;
+      document.getElementById('work-hours-range-label').textContent = rangeText;
+      document.getElementById('work-progress-pct').textContent = `${todayInfo.progressPct.toFixed(1)}%`;
+      document.getElementById('work-progress-bar').style.width = `${todayInfo.progressPct}%`;
+
+      // 3. Rates breakdown
+      const perSecKRW = getBasePerSecondKRW() * getActiveMultiplier();
+      const perSecDisp = convertFromKRW(perSecKRW, dispCurr);
+
+      document.getElementById('rate-sec-val').textContent = `${formatCurrency(perSecDisp, dispCurr, 2)}${unitShort}`;
+      document.getElementById('rate-min-val').textContent = `${formatCurrency(perSecDisp * 60, dispCurr, 1)}${unitShort}`;
+      document.getElementById('rate-hour-val').textContent = `${formatCurrency(perSecDisp * 3600, dispCurr, 0)}${unitShort}`;
+
+      // Elapsed badge
+      document.getElementById('elapsed-time-badge').textContent = `⏱️ ${formatElapsed(state.elapsedSeconds)}`;
+
+      updateSnackProgress();
+    }
+
+    function tick(now) {
+      const dt = (now - state.lastFrameTime) / 1000;
+      state.lastFrameTime = now;
+
+      if (state.isRunning && dt > 0 && dt < 5) {
+        const perSecKRW = getBasePerSecondKRW() * getActiveMultiplier();
+        state.earnedKRW += perSecKRW * dt;
+        state.elapsedSeconds += dt;
+      }
+
+      updateUIImmediate();
+      requestAnimationFrame(tick);
+    }
+
+    // Rotate speech bubbles every 8 seconds
+    setInterval(() => {
+      if (state.isRunning && !state.bossMode) {
+        updateSpeechBubble();
+      }
+    }, 8000);
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSalaryPresets();
+      setLanguage('ko');
+      setDisplayCurrency('KRW');
+      renderSnackList();
+      fetchLiveExchangeRate();
+      state.lastFrameTime = performance.now();
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>
